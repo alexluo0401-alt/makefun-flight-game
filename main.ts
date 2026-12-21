@@ -26,12 +26,19 @@ mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
-// Screenshots also ship base64-encoded in screenshots.b64.txt (the repository was pushed through a
-// text-only channel); decode them when screenshots/ itself is absent or empty.
-if (readdirSync2(join(out, 'screenshots')).length === 0 && existsSync(join(here, 'screenshots.b64.txt'))) {
-  for (const line of readFileSync(join(here, 'screenshots.b64.txt'), 'utf8').split('\n')) {
+// Skyline Run's screenshots travel base64-encoded in screenshots.b64.txt, one `<file name> <base64>`
+// line per image, because the repository was pushed through a text-only channel that cannot carry
+// binary files. Decode them into /output/screenshots when screenshots/ itself is absent or empty;
+// blank or malformed lines (no file name, no payload, a path in the name) are skipped, not written.
+const shotsB64 = join(here, 'screenshots.b64.txt');
+if (readdirSync2(join(out, 'screenshots')).length === 0 && existsSync(shotsB64)) {
+  for (const line of readFileSync(shotsB64, 'utf8').split('\n')) {
     const sp = line.indexOf(' ');
-    if (sp > 0) writeFileSync(join(out, 'screenshots', line.slice(0, sp)), Buffer.from(line.slice(sp + 1), 'base64'));
+    if (sp < 1) continue;
+    const name = line.slice(0, sp);
+    const payload = line.slice(sp + 1).trim(); // a CRLF file leaves a trailing \r on every line
+    if (payload === '' || name.includes('/') || name.includes('\\')) continue;
+    writeFileSync(join(out, 'screenshots', name), Buffer.from(payload, 'base64'));
   }
 }
 
