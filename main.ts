@@ -12,7 +12,7 @@
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync as readdirSync2, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,6 +26,14 @@ mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+// Screenshots also ship base64-encoded in screenshots.b64.txt (the repository was pushed through a
+// text-only channel); decode them when screenshots/ itself is absent or empty.
+if (readdirSync2(join(out, 'screenshots')).length === 0 && existsSync(join(here, 'screenshots.b64.txt'))) {
+  for (const line of readFileSync(join(here, 'screenshots.b64.txt'), 'utf8').split('\n')) {
+    const sp = line.indexOf(' ');
+    if (sp > 0) writeFileSync(join(out, 'screenshots', line.slice(0, sp)), Buffer.from(line.slice(sp + 1), 'base64'));
+  }
+}
 
 // The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
 // scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
